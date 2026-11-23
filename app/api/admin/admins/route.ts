@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { AuthFail, audit, requireAdmin } from '@/lib/server/admin-auth';
+import { AuthFail, audit, requireAdmin, type AdminCtx } from '@/lib/server/admin-auth';
 
 // Manage admin accounts: list, create, reset 2FA, disable / enable. Admin only (and aal2 when ADMIN_REQUIRE_MFA=true).
 export const dynamic = 'force-dynamic';
@@ -14,7 +14,7 @@ const isOwnerEmail = (email: string | null | undefined) => !!ownerEmail() && (em
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(request: Request) {
-  let ctx;
+  let ctx: AdminCtx;
   try {
     ctx = await requireAdmin(request);
   } catch (e) {
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  let ctx;
+  let ctx: AdminCtx;
   try {
     ctx = await requireAdmin(request);
   } catch (e) {
