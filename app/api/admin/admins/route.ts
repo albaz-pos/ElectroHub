@@ -7,7 +7,8 @@ export const dynamic = 'force-dynamic';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 // the dashboard sends its language in x-ui-lang so errors read in the language on screen
 const t = (request: Request, ar: string, en: string) => (request.headers.get('x-ui-lang') === 'en' ? en : ar);
-// Only the owner (OWNER_ADMIN_EMAIL) can disable, enable or delete other admins, and nobody else can touch the owner's account.
+// Only the owner (OWNER_ADMIN_EMAIL) can disable, enable or delete admins, and nobody else can touch the owner's account.
+// Exception: any admin can reset anyone's 2FA, including the owner's (lost-phone recovery); it is audited.
 const ownerEmail = () => (process.env.OWNER_ADMIN_EMAIL ?? '').trim().toLowerCase();
 const isOwnerEmail = (email: string | null | undefined) => !!ownerEmail() && (email ?? '').trim().toLowerCase() === ownerEmail();
 
@@ -93,7 +94,7 @@ export async function POST(request: Request) {
 
   const callerIsOwner = isOwnerEmail(ctx.email);
   const { data: targetUser } = await admin.auth.admin.getUserById(userId);
-  if (isOwnerEmail(targetUser?.user?.email) && !callerIsOwner) {
+  if (action !== 'reset_mfa' && isOwnerEmail(targetUser?.user?.email) && !callerIsOwner) {
     return fail(t(request, 'حساب المالك محمي، مفيش أدمن تاني يقدر يعدّل عليه', 'The owner account is protected; no other admin can change it'), 403);
   }
   if (['disable', 'enable', 'delete'].includes(action)) {
