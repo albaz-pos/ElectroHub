@@ -7,10 +7,14 @@ export const dynamic = 'force-dynamic';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 // the dashboard sends its language in x-ui-lang so errors read in the language on screen
 const t = (request: Request, ar: string, en: string) => (request.headers.get('x-ui-lang') === 'en' ? en : ar);
+// Only the owner (OWNER_ADMIN_EMAIL) can disable, enable or delete other admins, and nobody else can touch the owner's account.
+const ownerEmail = () => (process.env.OWNER_ADMIN_EMAIL ?? '').trim().toLowerCase();
+const isOwnerEmail = (email: string | null | undefined) => !!ownerEmail() && (email ?? '').trim().toLowerCase() === ownerEmail();
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(request: Request) {
-  let ctx: Awaited<ReturnType<typeof requireAdmin>>;
+  let ctx;
   try {
     ctx = await requireAdmin(request);
   } catch (e) {
@@ -34,15 +38,16 @@ export async function GET(request: Request) {
         has_mfa: hasMfa,
         disabled,
         is_me: p.id === ctx.userId,
+        is_owner_account: isOwnerEmail(u?.email),
       };
     })
   );
   admins.sort((a, b) => a.email.localeCompare(b.email));
-  return NextResponse.json({ admins });
+  return NextResponse.json({ admins, is_owner: isOwnerEmail(ctx.email) });
 }
 
 export async function POST(request: Request) {
-  let ctx: Awaited<ReturnType<typeof requireAdmin>>;
+  let ctx;
   try {
     ctx = await requireAdmin(request);
   } catch (e) {
@@ -85,6 +90,30 @@ export async function POST(request: Request) {
 
   const { data: target } = await admin.from('profiles').select('id').eq('id', userId).eq('role', 'admin').maybeSingle();
   if (!target) return fail(t(request, 'الحساب ده مش أدمن', 'That account is not an admin'), 404);
+
+  const callerIsOwner = isOwnerEmail(ctx.email);
+  const { data: targetUser } = await admin.auth.admin.getUserById(userId);
+  if (isOwnerEmail(targetUser?.user?.email) && !callerIsOwner) {
+    return fail(t(request, 'حساب المالك محمي، مفيش أدمن تاني يقدر يعدّل عليه', 'The owner account is protected; no other admin can change it'), 403);
+  }
+  if (['disable', 'enable', 'delete'].includes(action)) {
+    if (!ownerEmail()) {
+      return fail(t(request, 'المتغير OWNER_ADMIN_EMAIL مش متضبط على السيرفر', 'OWNER_ADMIN_EMAIL is not set on the server'), 500);
+    }
+    if (!callerIsOwner) {
+      return fail(t(request, 'المالك بس هو اللي يقدر يعطّل أو يمسح أدمن', 'Only the owner can disable or delete an admin'), 403);
+    }
+  }
+
+  if (action === 'delete') {
+    const { error: delErr } = await admin.auth.admin.deleteUser(userId);
+    if (delErr) {
+      return fail(t(request, 'تعذر مسح الحساب. جرّب التعطيل بدل المسح.', 'Could not delete the account. Try disabling it instead.'), 400);
+    }
+    await admin.from('profiles').delete().eq('id', userId);
+    await audit(ctx, 'admin.delete', userId, { email: targetUser?.user?.email ?? null });
+    return NextResponse.json({ ok: true });
+  }
 
   if (action === 'reset_mfa') {
     const { data, error } = await admin.auth.admin.mfa.listFactors({ userId });
