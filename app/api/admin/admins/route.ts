@@ -10,7 +10,7 @@ const t = (request: Request, ar: string, en: string) => (request.headers.get('x-
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(request: Request) {
-  let ctx;
+  let ctx: Awaited<ReturnType<typeof requireAdmin>>;
   try {
     ctx = await requireAdmin(request);
   } catch (e) {
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  let ctx;
+  let ctx: Awaited<ReturnType<typeof requireAdmin>>;
   try {
     ctx = await requireAdmin(request);
   } catch (e) {
