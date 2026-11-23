@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { KeyRound, Plus, ShieldCheck, ShieldOff, Shuffle, UserCheck, UserX, TriangleAlert } from 'lucide-react';
+import { KeyRound, Plus, ShieldCheck, ShieldOff, Shuffle, UserCheck, UserX, TriangleAlert, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { createBrowserSupabaseClient } from '@/utils/supabase/client';
 import { useLanguage } from '@/components/providers/language-provider';
 
-type Adm = { id: string; email: string; last_sign_in_at: string | null; has_mfa: boolean; disabled: boolean; is_me: boolean };
+type Adm = { id: string; email: string; last_sign_in_at: string | null; has_mfa: boolean; disabled: boolean; is_me: boolean; is_owner_account?: boolean };
 
 export function AdminAdmins() {
   const supabase = React.useMemo(() => createBrowserSupabaseClient(), []);
@@ -22,6 +22,7 @@ export function AdminAdmins() {
   const { lang } = useLanguage();
   const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const [admins, setAdmins] = React.useState<Adm[]>([]);
+  const [isOwner, setIsOwner] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [adding, setAdding] = React.useState(false);
@@ -54,6 +55,7 @@ export function AdminAdmins() {
     try {
       const j = await call('GET');
       setAdmins(j.admins ?? []);
+      setIsOwner(!!j.is_owner);
     } catch (e) {
       toast({ title: L('تعذر تحميل الأدمنز', 'Could not load admins'), description: e instanceof Error ? e.message : '', variant: 'destructive' });
     } finally {
@@ -65,7 +67,7 @@ export function AdminAdmins() {
     void load();
   }, [load]);
 
-  const act = async (a: Adm, action: 'reset_mfa' | 'disable' | 'enable', confirmText?: string, okText = L('تم', 'Done')) => {
+  const act = async (a: Adm, action: 'reset_mfa' | 'disable' | 'enable' | 'delete', confirmText?: string, okText = L('تم', 'Done')) => {
     if (confirmText && !window.confirm(confirmText)) return;
     setBusy(a.id + action);
     try {
@@ -167,7 +169,7 @@ export function AdminAdmins() {
                   <TableCell>
                     {!a.is_me && (
                       <div className="flex flex-wrap gap-1">
-                        {a.has_mfa && (
+                        {a.has_mfa && (isOwner || !a.is_owner_account) && (
                           <Button
                             size="sm"
                             variant="outline"
@@ -185,26 +187,47 @@ export function AdminAdmins() {
                             {L('مسح 2FA', 'Reset 2FA')}
                           </Button>
                         )}
-                        {a.disabled ? (
-                          <Button size="sm" variant="outline" disabled={busy === a.id + 'enable'} onClick={() => act(a, 'enable', undefined, L('تم تفعيل الحساب', 'Account enabled'))}>
-                            <UserCheck className="h-4 w-4" />
-                            {L('تفعيل', 'Enable')}
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy === a.id + 'disable'}
-                            onClick={() => act(
-                                a,
-                                'disable',
-                                L(`تعطّل حساب ${a.email}؟ مش هيقدر يسجّل دخول جديد.`, `Disable ${a.email}? They will not be able to sign in again.`),
-                                L('تم تعطيل الحساب', 'Account disabled')
-                              )}
-                          >
-                            <UserX className="h-4 w-4" />
-                            {L('تعطيل', 'Disable')}
-                          </Button>
+                        {isOwner && (
+                          <>
+                            {a.disabled ? (
+                              <Button size="sm" variant="outline" disabled={busy === a.id + 'enable'} onClick={() => act(a, 'enable', undefined, L('تم تفعيل الحساب', 'Account enabled'))}>
+                                <UserCheck className="h-4 w-4" />
+                                {L('تفعيل', 'Enable')}
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={busy === a.id + 'disable'}
+                                onClick={() => act(
+                                    a,
+                                    'disable',
+                                    L(`تعطّل حساب ${a.email}؟ مش هيقدر يسجّل دخول جديد.`, `Disable ${a.email}? They will not be able to sign in again.`),
+                                    L('تم تعطيل الحساب', 'Account disabled')
+                                  )}
+                              >
+                                <UserX className="h-4 w-4" />
+                                {L('تعطيل', 'Disable')}
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-destructive"
+                              disabled={busy === a.id + 'delete'}
+                              onClick={() =>
+                                act(
+                                  a,
+                                  'delete',
+                                  L(`تمسح حساب ${a.email} نهائيًا؟ مينفعش تتراجع.`, `Permanently delete ${a.email}? This cannot be undone.`),
+                                  L('تم مسح الحساب', 'Account deleted')
+                                )
+                              }
+                            >
+                              <Trash2 className="h-4 w-4" />
+                              {L('مسح', 'Delete')}
+                            </Button>
+                          </>
                         )}
                       </div>
                     )}

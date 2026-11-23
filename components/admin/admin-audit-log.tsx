@@ -30,6 +30,7 @@ const LABELS: Record<string, string> = {
   'admin.mfa_reset': 'مسح التحقق بخطوتين لأدمن',
   'admin.disable': 'تعطيل أدمن',
   'admin.enable': 'تفعيل أدمن',
+  'admin.delete': 'مسح أدمن',
 };
 
 export function AdminAuditLog() {
