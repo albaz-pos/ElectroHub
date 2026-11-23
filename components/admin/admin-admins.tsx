@@ -169,7 +169,7 @@ export function AdminAdmins() {
                   <TableCell>
                     {!a.is_me && (
                       <div className="flex flex-wrap gap-1">
-                        {a.has_mfa && (isOwner || !a.is_owner_account) && (
+                        {a.has_mfa && (
                           <Button
                             size="sm"
                             variant="outline"
