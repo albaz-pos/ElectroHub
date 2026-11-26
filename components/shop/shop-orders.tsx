@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { createBrowserSupabaseClient } from '@/utils/supabase/client';
+import { ShopFeeAdjust } from '@/components/shop/shop-fee-adjust';
 import {
   SHOP_ALLOWED_STATUSES,
   SHOP_LOCKED_STATUSES,
@@ -170,6 +171,20 @@ export function ShopOrders() {
               <div className="flex flex-wrap justify-between gap-2 text-sm font-semibold">
                 <span>إجمالي منتجاتك: {egp(s.subtotal)}</span>
                 <span className="font-normal text-muted-foreground">رسوم التوصيل: {egp(s.delivery_fee)}</span>
+              </div>
+              {s.delivery_fee_changed_at && (
+                <p className="text-xs text-amber-700 dark:text-amber-300">
+                  اتعدّلت رسوم التوصيل من {egp(s.delivery_fee_original)} إلى {egp(s.delivery_fee)} — السبب: {s.delivery_fee_note}
+                </p>
+              )}
+              <div className="flex justify-end">
+                <ShopFeeAdjust
+                  shipmentId={s.id}
+                  currentFee={Number(s.delivery_fee ?? 0)}
+                  changed={!!s.delivery_fee_changed_at}
+                  status={s.status}
+                  onDone={load}
+                />
               </div>
 
               {!locked && (
