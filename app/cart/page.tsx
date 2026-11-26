@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Trash2, Plus, Minus, ShoppingCart, ArrowRight, ArrowLeft, Truck, Info } from 'lucide-react';
+import { Trash2, Plus, Minus, ShoppingCart, ArrowRight, ArrowLeft, Truck } from 'lucide-react';
 import { useLanguage } from '@/components/providers/language-provider';
 import { useCart } from '@/components/providers/cart-provider';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { Separator } from '@/components/ui/separator';
 import { formatEGP } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import type { CartItem } from '@/lib/types';
-import { useDeliveryRules } from '@/lib/delivery';
+import { DeliveryNotice } from '@/components/checkout/delivery-notice';
 
 type ShopGroup = {
   shopId: string;
@@ -24,7 +24,7 @@ type ShopGroup = {
 export default function CartPage() {
   const { lang, dir } = useLanguage();
   const { items, remove, setQty, ready } = useCart();
-  const { ruleFor, deliveryFor } = useDeliveryRules();
+  const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const Arrow = dir === 'rtl' ? ArrowLeft : ArrowRight;
 
   const groups = React.useMemo(() => {
@@ -44,8 +44,6 @@ export default function CartPage() {
   }, [items]);
 
   const itemsTotal = groups.reduce((s, g) => s + g.subtotal, 0);
-  const deliveryTotal = groups.reduce((s, g) => s + deliveryFor(g.shopId, g.subtotal), 0);
-  const grandTotal = itemsTotal + deliveryTotal;
 
   if (!ready) {
     return <div className="container mx-auto px-4 py-8" />;
@@ -78,13 +76,6 @@ export default function CartPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-4">
           {groups.map((group) => {
-            const rule = ruleFor(group.shopId);
-            const delivery = deliveryFor(group.shopId, group.subtotal);
-            const remaining = rule.threshold - group.subtotal;
-            const freeUnlocked = remaining <= 0;
-            const progressPct =
-              rule.threshold > 0 ? Math.min(100, (group.subtotal / rule.threshold) * 100) : 100;
-
             return (
               <Card key={group.shopId} className="overflow-hidden">
                 <div className="flex items-center justify-between border-b bg-muted/30 px-4 py-3">
@@ -167,31 +158,12 @@ export default function CartPage() {
                     <span className="text-muted-foreground">{t('cart', 'subtotal', lang)}</span>
                     <span className="font-medium">{formatEGP(group.subtotal, lang)}</span>
                   </div>
-                  <div className="flex items-center justify-between text-sm">
+                  <div className="flex items-center justify-between gap-3 text-sm">
                     <span className="text-muted-foreground">{t('cart', 'delivery', lang)}</span>
-                    <span className="font-medium">
-                      {delivery === 0 ? (
-                        <span className="text-accent">{t('cart', 'free', lang)}</span>
-                      ) : (
-                        formatEGP(delivery, lang)
-                      )}
+                    <span className="text-xs text-muted-foreground">
+                      {L('بيتحدد عند إتمام الطلب حسب محافظتك', 'Set at checkout based on your governorate')}
                     </span>
                   </div>
-
-                  {!freeUnlocked && (
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Info className="h-3.5 w-3.5" />
-                        {t('cart', 'freeProgress', lang).replace(
-                          '{amount}',
-                          formatEGP(remaining, lang)
-                        )}
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                        <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${progressPct}%` }} />
-                      </div>
-                    </div>
-                  )}
                 </div>
               </Card>
             );
@@ -210,14 +182,15 @@ export default function CartPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t('cart', 'deliveryTotal', lang)}</span>
-                <span className="font-medium">{formatEGP(deliveryTotal, lang)}</span>
+                <span className="text-xs text-muted-foreground">{L('عند إتمام الطلب', 'At checkout')}</span>
               </div>
             </div>
             <Separator />
             <div className="flex justify-between text-base font-bold">
-              <span>{t('cart', 'grandTotal', lang)}</span>
-              <span className="text-accent">{formatEGP(grandTotal, lang)}</span>
+              <span>{L('إجمالي المنتجات', 'Items total')}</span>
+              <span className="text-accent">{formatEGP(itemsTotal, lang)}</span>
             </div>
+            <DeliveryNotice />
             <Link href="/checkout" className="block">
               <Button className="w-full" size="lg">
                 {t('cart', 'checkout', lang)}
