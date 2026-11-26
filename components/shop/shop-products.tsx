@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { RotateCw, Search, Plus } from 'lucide-react';
+import { RotateCw, Search, Plus, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,7 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { createBrowserSupabaseClient } from '@/utils/supabase/client';
-import { cleanSearch, egp, type Row } from '@/lib/dashboard';
+import { cleanSearch, egp, errMsg, type Row } from '@/lib/dashboard';
 
 const OFFER_STATUS: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
   approved: { label: 'معروض', variant: 'default' },
@@ -86,6 +86,20 @@ export function ShopProducts({ shopId, reloadKey = 0 }: { shopId: string; reload
       return copy;
     });
     await load();
+  };
+
+  const removeOffer = async (o: Row) => {
+    const name = o.product?.name_ar || o.product?.name_en || 'المنتج';
+    if (!window.confirm(`تمسح "${name}" من عندك؟ مش هيظهر عند المحل بتاعك تاني.`)) return;
+    setBusy(o.id);
+    const { error } = await supabase.rpc('shop_delete_offer', { p_offer: o.id });
+    setBusy(null);
+    if (error) {
+      toast({ title: 'تعذر مسح المنتج', description: errMsg(error), variant: 'destructive' });
+      return;
+    }
+    toast({ title: 'تم مسح المنتج' });
+    setOffers((prev) => prev.filter((x) => x.id !== o.id));
   };
 
   const search = async () => {
@@ -231,6 +245,16 @@ export function ShopProducts({ shopId, reloadKey = 0 }: { shopId: string; reload
                 <Switch checked={!!o.in_stock} disabled={busy === o.id} onCheckedChange={(v) => toggleStock(o, v)} />
                 متوفر
               </label>
+              <Button
+                size="icon"
+                variant="outline"
+                className="text-destructive hover:text-destructive"
+                aria-label="مسح المنتج"
+                disabled={busy === o.id}
+                onClick={() => removeOffer(o)}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
             </Card>
           );
         })
