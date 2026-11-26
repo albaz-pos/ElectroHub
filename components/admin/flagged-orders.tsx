@@ -22,6 +22,7 @@ type Order = {
 const REASONS: Record<string, string> = {
   high_value: 'قيمة كبيرة',
   repeat_phone: 'نفس الرقم أكتر من مرة في 24 ساعة',
+  fee_raised_often: 'المحل بيزوّد رسوم التوصيل كتير',
 };
 
 export function FlaggedOrders() {

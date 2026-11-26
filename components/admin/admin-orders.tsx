@@ -232,6 +232,12 @@ export function AdminOrders() {
                         <div className="flex flex-wrap justify-between gap-2 text-sm">
                           <span>
                             المنتجات {egp(s.subtotal)} · التوصيل {egp(s.delivery_fee)}
+                            {s.delivery_fee_changed_at && (
+                              <span className="ms-1 text-amber-600">
+                                (اتعدّل من {egp(s.delivery_fee_original)} — {s.delivery_fee_note})
+                              </span>
+                            )}
+                            {s.eta_text ? ` · مدة التوصيل: ${s.eta_text}` : ''}
                           </span>
                           {s.commission_amount != null && (
                             <span>
