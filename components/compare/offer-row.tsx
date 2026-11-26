@@ -60,14 +60,8 @@ export function OfferRow({ offer, product, best, saving, logo, onAlert, hideDeta
 
   const shipping = (() => {
     if (!partner) return L('الشحن من المحل مباشرة', 'Ships directly from the shop');
-    const days = shop.delivery_days_text;
-    const fee =
-      shop.delivery_fee > 0
-        ? shop.free_delivery_threshold > 0
-          ? L(`شحن ${shop.delivery_fee} ج.م · مجاني فوق ${shop.free_delivery_threshold}`, `${formatEGP(shop.delivery_fee, 'en')} shipping · free over ${shop.free_delivery_threshold}`)
-          : L(`شحن ${shop.delivery_fee} ج.م`, `${formatEGP(shop.delivery_fee, 'en')} shipping`)
-        : L('شحن مجاني', 'Free shipping');
-    return [days, fee].filter(Boolean).join(' · ');
+    // delivery is priced per governorate by each shop; the exact fee shows at checkout
+    return L('سعر التوصيل حسب محافظتك (بيظهر عند إتمام الطلب)', 'Delivery price depends on your governorate (shown at checkout)');
   })();
 
   const row = (
