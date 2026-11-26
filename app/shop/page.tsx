@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Store, ShoppingBag, Package, PlusCircle, Wallet } from 'lucide-react';
+import { Store, ShoppingBag, Package, PlusCircle, Wallet, Truck } from 'lucide-react';
 import { LogoutButton } from '@/components/auth/logout-button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -10,6 +10,7 @@ import { ShopOrders } from '@/components/shop/shop-orders';
 import { ShopProducts } from '@/components/shop/shop-products';
 import { ShopAddProduct } from '@/components/shop/shop-add-product';
 import { ShopCommission } from '@/components/shop/shop-commission';
+import { ShopDelivery } from '@/components/shop/shop-delivery';
 import { fetchProfile } from '@/lib/auth/profile';
 import { createBrowserSupabaseClient } from '@/utils/supabase/client';
 
@@ -87,6 +88,10 @@ export default function ShopPage() {
               <Wallet className="h-4 w-4" />
               العمولة
             </TabsTrigger>
+            <TabsTrigger value="delivery" className="gap-1.5">
+              <Truck className="h-4 w-4" />
+              التوصيل
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="orders">
@@ -106,6 +111,9 @@ export default function ShopPage() {
           </TabsContent>
           <TabsContent value="commission">
             <ShopCommission />
+          </TabsContent>
+          <TabsContent value="delivery">
+            <ShopDelivery />
           </TabsContent>
         </Tabs>
       )}
