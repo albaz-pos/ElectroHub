@@ -16,8 +16,8 @@ import { Badge } from '@/components/ui/badge';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { formatEGP } from '@/lib/format';
 import { t } from '@/lib/i18n';
-import { createOrder } from '@/data/api';
-import { useDeliveryRules } from '@/lib/delivery';
+import { createOrder, getDeliveryQuotes, quoteFee, type DeliveryQuote } from '@/data/api';
+import { DeliveryNotice } from '@/components/checkout/delivery-notice';
 
 const GOVERNORATE_KEYS = [
   'cairo', 'giza', 'alexandria', 'dakahlia', 'sharqia', 'qalyubia', 'beheira',
@@ -36,7 +36,6 @@ type ShopGroup = {
 export default function CheckoutPage() {
   const { lang, dir } = useLanguage();
   const { items, clear, ready } = useCart();
-  const { deliveryFor } = useDeliveryRules();
   const router = useRouter();
   const Arrow = dir === 'rtl' ? ArrowLeft : ArrowRight;
 
@@ -64,8 +63,35 @@ export default function CheckoutPage() {
     return Array.from(map.values());
   }, [items]);
 
+  // delivery is priced by each shop per governorate: ask the server once the customer picks the governorate
+  const [quotes, setQuotes] = React.useState<DeliveryQuote[]>([]);
+  const [quotesLoading, setQuotesLoading] = React.useState(false);
+  const shopIdsKey = groups.map((g) => g.shopId).join(',');
+  React.useEffect(() => {
+    if (!governorate || !shopIdsKey) {
+      setQuotes([]);
+      return;
+    }
+    let alive = true;
+    setQuotesLoading(true);
+    getDeliveryQuotes(governorate, shopIdsKey.split(','))
+      .then((q) => alive && setQuotes(q))
+      .catch(() => alive && setQuotes([]))
+      .finally(() => alive && setQuotesLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [governorate, shopIdsKey]);
+
+  const L = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+  const quoteOf = (shopId: string) => quotes.find((q) => q.shop_id === shopId);
+  const hasGov = !!governorate;
+  const unavailable = hasGov && !quotesLoading && groups.some((g) => !quoteOf(g.shopId)?.available);
   const itemsTotal = groups.reduce((s, g) => s + g.subtotal, 0);
-  const deliveryTotal = groups.reduce((s, g) => s + deliveryFor(g.shopId, g.subtotal), 0);
+  const deliveryTotal = groups.reduce((s, g) => {
+    const q = quoteOf(g.shopId);
+    return s + (q?.available ? quoteFee(q, g.subtotal) : 0);
+  }, 0);
   const grandTotal = itemsTotal + deliveryTotal;
 
   const validatePhone = (val: string) => {
@@ -97,6 +123,10 @@ export default function CheckoutPage() {
       setError(t('checkout', 'emptyCart', lang));
       return;
     }
+    if (quotesLoading || unavailable) {
+      setError(L('في محل مش بيوصّل لمحافظتك. شيل منتجاته من السلة أو غيّر المحافظة.', 'A shop in your cart does not deliver to your governorate. Remove its items or change the governorate.'));
+      return;
+    }
 
     setSubmitting(true);
 
@@ -118,8 +148,8 @@ export default function CheckoutPage() {
         shipments: String(result.shipments_count),
       });
       router.push(`/order-confirmation?${params.toString()}`);
-    } catch {
-      setError(t('checkout', 'orderFailed', lang));
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : t('checkout', 'orderFailed', lang));
       setSubmitting(false);
     }
   };
@@ -263,7 +293,7 @@ export default function CheckoutPage() {
             {/* Shop groups */}
             <div className="space-y-4">
               {groups.map((group) => {
-                const delivery = deliveryFor(group.shopId, group.subtotal);
+                const q = quoteOf(group.shopId);
                 return (
                   <div key={group.shopId} className="space-y-2">
                     <div className="flex items-center gap-2 text-sm font-medium">
@@ -284,13 +314,35 @@ export default function CheckoutPage() {
                     <div className="flex justify-between ps-6 text-xs">
                       <span className="text-muted-foreground">{t('cart', 'delivery', lang)}</span>
                       <span>
-                        {delivery === 0 ? (
+                        {!hasGov ? (
+                          <span className="text-muted-foreground">{L('اختر المحافظة', 'Select governorate')}</span>
+                        ) : quotesLoading ? (
+                          '...'
+                        ) : !q?.available ? (
+                          <span className="text-destructive">{L('مش بيوصّل لمحافظتك', 'Does not deliver to your governorate')}</span>
+                        ) : quoteFee(q, group.subtotal) === 0 ? (
                           <span className="text-accent">{t('cart', 'free', lang)}</span>
                         ) : (
-                          formatEGP(delivery, lang)
+                          formatEGP(quoteFee(q, group.subtotal), lang)
                         )}
                       </span>
                     </div>
+                    {hasGov && q?.available && (
+                      <div className="flex flex-wrap justify-between gap-x-2 ps-6 text-[11px] text-muted-foreground">
+                        {q.eta_text && (
+                          <span dir="auto">
+                            {L('مدة التوصيل: ', 'Delivery time: ')}
+                            {q.eta_text}
+                          </span>
+                        )}
+                        {q.free_over != null && quoteFee(q, group.subtotal) > 0 && (
+                          <span>
+                            {L('مجاني فوق ', 'Free over ')}
+                            {formatEGP(q.free_over, lang)}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -305,9 +357,10 @@ export default function CheckoutPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t('cart', 'deliveryTotal', lang)}</span>
-                <span className="font-medium">{formatEGP(deliveryTotal, lang)}</span>
+                <span className="font-medium">{hasGov ? formatEGP(deliveryTotal, lang) : '—'}</span>
               </div>
             </div>
+            <DeliveryNotice />
             <Separator />
             <div className="flex justify-between text-base font-bold">
               <span>{t('cart', 'grandTotal', lang)}</span>
@@ -324,7 +377,7 @@ export default function CheckoutPage() {
               type="submit"
               size="lg"
               className="w-full"
-              disabled={submitting}
+              disabled={submitting || quotesLoading || unavailable}
             >
               {submitting ? (
                 t('checkout', 'placing', lang)
