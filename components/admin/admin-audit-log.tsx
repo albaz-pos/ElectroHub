@@ -26,6 +26,7 @@ const LABELS: Record<string, string> = {
   'shop.password_reset': 'تغيير كلمة مرور محل',
   'order.confirm': 'تأكيد طلب مشكوك فيه',
   'shop.mfa_reset': 'إعادة ضبط التحقق بخطوتين لمحل',
+  'shop.delete': 'مسح محل',
   'shop.delivery_update': 'المحل عدّل أسعار التوصيل',
   'shop.delivery_fee_adjust': 'المحل زوّد رسوم توصيل شحنة',
   'order.cancel_after_fee_change': 'العميل لغى شحنة بعد زيادة التوصيل',

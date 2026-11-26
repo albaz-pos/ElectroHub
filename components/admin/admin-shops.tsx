@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Plus, Pencil, Wallet, Save, KeyRound, Shuffle, ShieldOff, ShieldCheck, Truck } from 'lucide-react';
+import { Plus, Pencil, Wallet, Save, KeyRound, Shuffle, ShieldOff, ShieldCheck, Truck, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -196,6 +196,32 @@ export function AdminShops() {
       await load();
     } catch (e) {
       toast({ title: 'تعذر الحفظ', description: errMsg(e), variant: 'destructive' });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const deleteShop = async (shop: Row) => {
+    const typed = window.prompt(
+      `مسح المحل ${shop.name} نهائيًا (منتجاته وحساب دخوله وأسعار توصيله). مينفعش لو عليه طلبات سابقة.\nاكتب اسم المحل بالظبط للتأكيد:`
+    );
+    if (typed === null) return;
+    setBusy(`del-${shop.id}`);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const res = await fetch('/api/admin/shop-delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token ?? ''}` },
+        body: JSON.stringify({ shop_id: shop.id, confirm_name: typed }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error ?? 'تعذر مسح المحل');
+      toast({ title: 'تم مسح المحل' });
+      await load();
+    } catch (e) {
+      toast({ title: 'تعذر مسح المحل', description: errMsg(e), variant: 'destructive' });
     } finally {
       setBusy(null);
     }
@@ -423,6 +449,16 @@ export function AdminShops() {
                       >
                         <Wallet className="h-4 w-4" />
                         تم الدفع
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-destructive hover:text-destructive"
+                        disabled={busy === `del-${s.id}`}
+                        onClick={() => deleteShop(s)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        مسح
                       </Button>
                     </div>
                   </TableCell>
