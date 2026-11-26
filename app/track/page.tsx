@@ -146,7 +146,17 @@ export default function TrackPage() {
                     </div>
                   </div>
                   {order.shipments.map((s, i) => (
-                    <ShipmentTimeline key={s.id} shipment={s} index={i} shopWhatsapp={wa[s.shop_id]} />
+                    <ShipmentTimeline
+                      key={s.id}
+                      shipment={s}
+                      index={i}
+                      shopWhatsapp={wa[s.shop_id]}
+                      code={normCode(code)}
+                      phone={normPhone(phone)}
+                      onCancelled={() => {
+                        getOrderByCodeAndPhone(normCode(code), normPhone(phone)).then((f) => f && setOrder(f)).catch(() => {});
+                      }}
+                    />
                   ))}
                 </motion.div>
               )}
