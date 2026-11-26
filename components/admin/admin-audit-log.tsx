@@ -26,11 +26,9 @@ const LABELS: Record<string, string> = {
   'shop.password_reset': 'تغيير كلمة مرور محل',
   'order.confirm': 'تأكيد طلب مشكوك فيه',
   'shop.mfa_reset': 'إعادة ضبط التحقق بخطوتين لمحل',
-  'admin.create': 'إضافة أدمن',
-  'admin.mfa_reset': 'مسح التحقق بخطوتين لأدمن',
-  'admin.disable': 'تعطيل أدمن',
-  'admin.enable': 'تفعيل أدمن',
-  'admin.delete': 'مسح أدمن',
+  'shop.delivery_update': 'المحل عدّل أسعار التوصيل',
+  'shop.delivery_fee_adjust': 'المحل زوّد رسوم توصيل شحنة',
+  'order.cancel_after_fee_change': 'العميل لغى شحنة بعد زيادة التوصيل',
 };
 
 export function AdminAuditLog() {

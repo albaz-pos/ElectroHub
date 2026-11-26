@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Plus, Pencil, Wallet, Save, KeyRound, Shuffle, ShieldOff, ShieldCheck } from 'lucide-react';
+import { Plus, Pencil, Wallet, Save, KeyRound, Shuffle, ShieldOff, ShieldCheck, Truck } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,11 +28,20 @@ const EMPTY_NEW = {
   email: '',
   password: '',
   commission_rate: '5',
-  delivery_fee: '0',
-  free_delivery_threshold: '0',
   contact_whatsapp: '',
-  delivery_days_text: '',
 };
+
+type Zone = { shop_id: string; gov_id: number; active: boolean; fee: number; free_over: number | null; eta_text: string | null };
+
+// الأدمن بيشوف بس — المحل هو اللي بيحدد التوصيل من داشبورده
+function deliverySummary(zs: Zone[]): string {
+  const on = zs.filter((z) => z.active);
+  if (on.length === 0) return 'لسه ماحددش';
+  const fees = on.map((z) => Number(z.fee));
+  const lo = Math.min(...fees);
+  const hi = Math.max(...fees);
+  return `${on.length} محافظة · ${lo === hi ? `${lo} ج.م` : `من ${lo} لـ ${hi} ج.م`}`;
+}
 
 export function AdminShops() {
   const supabase = React.useMemo(() => createBrowserSupabaseClient(), []);
@@ -51,12 +60,16 @@ export function AdminShops() {
   const [accountShop, setAccountShop] = React.useState<Row | null>(null);
   const [acc, setAcc] = React.useState({ email: '', password: '' });
 
+  const [zones, setZones] = React.useState<Zone[]>([]);
+  const [govNames, setGovNames] = React.useState<Map<number, string>>(new Map());
+  const [zonesShop, setZonesShop] = React.useState<Row | null>(null);
+
   const [adding, setAdding] = React.useState(false);
   const [newShop, setNewShop] = React.useState<Record<string, string>>(EMPTY_NEW);
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    const [overview, details, finance, settings, profiles, rates, mfa] = await Promise.all([
+    const [overview, details, finance, settings, profiles, rates, mfa, zonesRes, govRes] = await Promise.all([
       supabase.rpc('admin_shops_overview'),
       supabase.from('shops').select(SHOP_PUBLIC_COLUMNS).order('name'),
       supabase.from('shop_finance').select('shop_id, commission_limit_override'),
@@ -64,6 +77,8 @@ export function AdminShops() {
       supabase.from('profiles').select('shop_id').eq('role', 'shop'),
       supabase.rpc('admin_shop_commissions'),
       supabase.rpc('admin_shops_mfa'),
+      supabase.from('shop_delivery_zones').select('shop_id, gov_id, active, fee, free_over, eta_text'),
+      supabase.from('governorates').select('id, name_ar'),
     ]);
     const firstError =
       overview.error ?? details.error ?? finance.error ?? settings.error ?? profiles.error ?? rates.error;
@@ -87,6 +102,8 @@ export function AdminShops() {
         limit_override: override.get(o.id) ?? null,
       }))
     );
+    setZones((zonesRes.data ?? []) as Zone[]);
+    setGovNames(new Map((govRes.data ?? []).map((g: Row) => [Number(g.id), String(g.name_ar)] as [number, string])));
     setMfaShops(new Set((mfa.data ?? []).filter((x: Row) => x.has_mfa).map((x: Row) => String(x.shop_id))));
     setAccounts(new Set((profiles.data ?? []).map((x: Row) => String(x.shop_id))));
     setGlobalLimit(settings.data?.commission_limit != null ? String(settings.data.commission_limit) : '');
@@ -146,9 +163,6 @@ export function AdminShops() {
     setForm({
       commission_rate: String(shop.commission_rate ?? 0),
       limit_override: shop.limit_override != null ? String(shop.limit_override) : '',
-      delivery_fee: String(shop.delivery_fee ?? 0),
-      free_delivery_threshold: String(shop.free_delivery_threshold ?? 0),
-      delivery_days_text: shop.delivery_days_text ?? '',
       contact_whatsapp: shop.contact_whatsapp ?? '',
     });
   };
@@ -168,9 +182,6 @@ export function AdminShops() {
       const r2 = await supabase
         .from('shops')
         .update({
-          delivery_fee: Number(form.delivery_fee || 0),
-          free_delivery_threshold: Number(form.free_delivery_threshold || 0),
-          delivery_days_text: form.delivery_days_text.trim() || null,
           contact_whatsapp: form.contact_whatsapp.trim() || null,
         })
         .eq('id', editing.id);
@@ -267,8 +278,6 @@ export function AdminShops() {
         body: JSON.stringify({
           ...newShop,
           commission_rate: Number(newShop.commission_rate),
-          delivery_fee: Number(newShop.delivery_fee || 0),
-          free_delivery_threshold: Number(newShop.free_delivery_threshold || 0),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -343,6 +352,7 @@ export function AdminShops() {
                 <TableHead>مستحق</TableHead>
                 <TableHead>الحد</TableHead>
                 <TableHead>مبيعات مسلّمة</TableHead>
+                <TableHead>التوصيل</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -378,6 +388,16 @@ export function AdminShops() {
                   <TableCell>
                     {egp(s.delivered_sales)}
                     <div className="text-xs text-muted-foreground">{Number(s.delivered_shipments)} شحنة</div>
+                  </TableCell>
+                  <TableCell>
+                    <button
+                      type="button"
+                      className="flex items-center gap-1 text-start text-xs text-muted-foreground hover:text-foreground"
+                      onClick={() => setZonesShop(s)}
+                    >
+                      <Truck className="h-3.5 w-3.5 shrink-0" />
+                      {deliverySummary(zones.filter((z) => z.shop_id === s.id))}
+                    </button>
                   </TableCell>
                   <TableCell>
                     <div className="flex gap-1">
@@ -418,14 +438,11 @@ export function AdminShops() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>تعديل {editing?.name}</DialogTitle>
-            <DialogDescription>نسبة العمولة بالمئة (5 = 5%) وبتتحسب على سعر المنتجات من غير التوصيل.</DialogDescription>
+            <DialogDescription>نسبة العمولة بالمئة (5 = 5%) وبتتحسب على سعر المنتجات من غير التوصيل. أسعار ومدة التوصيل بيحددها المحل نفسه من داشبورده.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 md:grid-cols-2">
             {field(form, setForm, 'commission_rate', 'نسبة العمولة %', { type: 'number', ltr: true })}
             {field(form, setForm, 'limit_override', 'حد خاص بالمحل (فاضي = العام)', { type: 'number', ltr: true })}
-            {field(form, setForm, 'delivery_fee', 'رسوم التوصيل', { type: 'number', ltr: true })}
-            {field(form, setForm, 'free_delivery_threshold', 'توصيل مجاني فوق', { type: 'number', ltr: true })}
-            {field(form, setForm, 'delivery_days_text', 'مدة التوصيل (نص)')}
             {field(form, setForm, 'contact_whatsapp', 'واتساب المحل', { ltr: true })}
           </div>
           <DialogFooter>
@@ -434,6 +451,44 @@ export function AdminShops() {
             </Button>
             <Button onClick={saveEdit} disabled={busy === 'edit'}>
               حفظ
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* توصيل المحل (قراءة فقط) */}
+      <Dialog open={!!zonesShop} onOpenChange={(o) => !o && setZonesShop(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>توصيل {zonesShop?.name}</DialogTitle>
+            <DialogDescription>المحل هو اللي بيحدد الأسعار دي من داشبورده. للعرض بس.</DialogDescription>
+          </DialogHeader>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>المحافظة</TableHead>
+                <TableHead>السعر</TableHead>
+                <TableHead>مجاني فوق</TableHead>
+                <TableHead>المدة</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {zones
+                .filter((z) => z.shop_id === zonesShop?.id)
+                .sort((a, b) => a.gov_id - b.gov_id)
+                .map((z) => (
+                  <TableRow key={z.gov_id} className={z.active ? '' : 'opacity-50'}>
+                    <TableCell>{govNames.get(z.gov_id) ?? z.gov_id}</TableCell>
+                    <TableCell>{z.active ? egp(z.fee) : 'مش بيوصّل'}</TableCell>
+                    <TableCell>{z.active && z.free_over != null ? egp(z.free_over) : '—'}</TableCell>
+                    <TableCell>{z.active ? z.eta_text || '—' : '—'}</TableCell>
+                  </TableRow>
+                ))}
+            </TableBody>
+          </Table>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setZonesShop(null)}>
+              إغلاق
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -502,10 +557,7 @@ export function AdminShops() {
             {field(newShop, setNewShop, 'email', 'إيميل الدخول', { type: 'email', ltr: true })}
             {field(newShop, setNewShop, 'password', 'كلمة المرور (8 حروف على الأقل)', { type: 'text', ltr: true })}
             {field(newShop, setNewShop, 'commission_rate', 'نسبة العمولة %', { type: 'number', ltr: true })}
-            {field(newShop, setNewShop, 'delivery_fee', 'رسوم التوصيل', { type: 'number', ltr: true })}
-            {field(newShop, setNewShop, 'free_delivery_threshold', 'توصيل مجاني فوق', { type: 'number', ltr: true })}
             {field(newShop, setNewShop, 'contact_whatsapp', 'واتساب المحل', { ltr: true })}
-            {field(newShop, setNewShop, 'delivery_days_text', 'مدة التوصيل (نص)')}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAdding(false)}>
