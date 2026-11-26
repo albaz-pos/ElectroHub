@@ -10,6 +10,9 @@ import { normalizeWhatsapp } from '@/lib/contact';
 import { cn } from '@/lib/utils';
 import type { ShipmentStatus } from '@/lib/types';
 import type { ShipmentRecord } from '@/data/types';
+import { FeeChangeBanner, type FeeInfo } from '@/components/track/fee-change-banner';
+
+type ShipmentExtra = ShipmentRecord & Partial<FeeInfo> & { eta_text?: string | null };
 
 type Step = { key: string; icon: React.ElementType; ar: string; en: string; statuses: ShipmentStatus[] };
 
@@ -37,9 +40,16 @@ export function ShipmentTimeline({
   index,
   shopWhatsapp,
   courier,
+  code,
+  phone,
+  onCancelled,
 }: {
-  shipment: ShipmentRecord;
+  shipment: ShipmentExtra;
   index: number;
+  /** order code + phone typed on /track: needed for the cancel button after a fee increase */
+  code?: string;
+  phone?: string;
+  onCancelled?: () => void;
   shopWhatsapp?: string | null;
   /** only shown when the data actually has it (the DB has no courier column today) */
   courier?: string | null;
@@ -63,10 +73,12 @@ export function ShipmentTimeline({
         <div className="text-end">
           <p className="price text-sm font-bold">{formatEGP(shipment.subtotal + shipment.delivery_fee, lang)}</p>
           {courier && <p className="text-xs text-muted-foreground">{L('المندوب: ', 'Courier: ')}{courier}</p>}
+          {shipment.eta_text && <p className="text-xs text-muted-foreground" dir="auto">{L('مدة التوصيل: ', 'Delivery time: ')}{shipment.eta_text}</p>}
         </div>
       </header>
 
       <div className="p-4 sm:p-5">
+        <FeeChangeBanner shipment={shipment as FeeInfo} code={code} phone={phone} onCancelled={onCancelled} />
         {problem && (
           <div role="alert" className={cn('mb-5 flex items-start gap-2.5 rounded-md border p-3 text-sm', problem.tone === 'bad' ? 'border-destructive/40 bg-destructive/10 text-destructive' : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300')}>
             {problem.tone === 'bad' ? <XCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
