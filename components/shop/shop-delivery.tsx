@@ -40,7 +40,7 @@ export function ShopDelivery() {
           gov_id: x.id,
           name_ar: x.name_ar,
           active: r ? Boolean(r.active) : false, // not set yet = not delivering
-          fee: r ? String(r.fee ?? 0) : '',
+          fee: r && r.active ? String(r.fee ?? 0) : '', // a shop must type its price (0 = free delivery on purpose)
           free_over: r && r.free_over != null ? String(r.free_over) : '',
           eta_text: r ? String(r.eta_text ?? '') : '',
         };
@@ -73,7 +73,7 @@ export function ShopDelivery() {
       if (!z.active) continue;
       const fee = Number(z.fee);
       if (z.fee.trim() === '' || !(fee >= 0 && fee <= 5000)) {
-        toast({ title: `رسوم التوصيل غير صحيحة في ${z.name_ar}`, description: 'اكتب رقم بين 0 و 5000.', variant: 'destructive' });
+        toast({ title: `اكتب سعر التوصيل في ${z.name_ar}`, description: 'رقم بين 0 و 5000 (اكتب 0 لو التوصيل مجاني).', variant: 'destructive' });
         return;
       }
       if (z.free_over.trim() !== '' && !(Number(z.free_over) > 0)) {
@@ -136,7 +136,7 @@ export function ShopDelivery() {
               <TableRow key={z.gov_id} className={z.active ? '' : 'opacity-60'}>
                 <TableCell className="font-medium">{z.name_ar}</TableCell>
                 <TableCell>
-                  <Switch checked={z.active} onCheckedChange={(v) => patch(z.gov_id, { active: v, fee: v && z.fee === '' ? '0' : z.fee })} />
+                  <Switch checked={z.active} onCheckedChange={(v) => patch(z.gov_id, { active: v })} />
                 </TableCell>
                 <TableCell>
                   <Input type="number" min={0} max={5000} dir="ltr" className="w-28" disabled={!z.active} value={z.fee} onChange={(e) => patch(z.gov_id, { fee: e.target.value })} />
