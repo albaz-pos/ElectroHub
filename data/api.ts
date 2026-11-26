@@ -269,3 +269,36 @@ export async function getOrderByCodeAndPhone(
   if (data && typeof data === 'object' && (data as { locked?: boolean }).locked) throw new Error('rate_limited');
   return (data as OrderRecord | null) ?? null;
 }
+
+// ───────────── التوصيل حسب المحافظة ─────────────
+export type DeliveryQuote = {
+  shop_id: string;
+  available: boolean;
+  fee: number;
+  free_over: number | null;
+  eta_text: string | null;
+};
+
+/** One quote per shop for the governorate the customer picked (checkout / cart). */
+export async function getDeliveryQuotes(governorate: string, shopIds: string[]): Promise<DeliveryQuote[]> {
+  if (!governorate || shopIds.length === 0) return [];
+  const { data, error } = await supabase.rpc('get_delivery_quotes', { p_governorate: governorate, p_shop_ids: shopIds });
+  logError('getDeliveryQuotes', error);
+  return ((data as DeliveryQuote[] | null) ?? []).map((q) => ({ ...q, fee: Number(q.fee), free_over: q.free_over == null ? null : Number(q.free_over) }));
+}
+
+/** Shipping for one shop = 0 when the shop's subtotal reached its free-over amount. */
+export function quoteFee(q: DeliveryQuote, subtotal: number): number {
+  return q.free_over != null && subtotal >= q.free_over ? 0 : q.fee;
+}
+
+/** The customer disagrees with a raised fee (needs the order code + phone). */
+export async function cancelShipmentAfterFeeChange(code: string, phone: string, shipmentId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('cancel_shipment_after_fee_change', {
+    p_code: code,
+    p_phone: phone,
+    p_shipment: shipmentId,
+  });
+  logError('cancelShipmentAfterFeeChange', error);
+  return data === true;
+}
